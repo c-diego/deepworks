@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Deepworks — comparação de projeção</title>
+<style>
+  html, body { margin: 0; background: #0a0d13; color: #e8e4dc;
+    font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+  canvas { display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1420" height="830"></canvas>
+<script src="world.js"></script>
+<script>
+const ROCK = [
+  { top: '#7a6047', fill: '#5b4632', shade: '#453325' },
+  { top: '#5b6b84', fill: '#3d4959', shade: '#2c3542' },
+  { top: '#5a4569', fill: '#3b2e47', shade: '#2a2033' },
+  { top: '#1a1a24', fill: '#0b0b10', shade: '#06060a' },
+];
+const ORES = [
+  { color: '#1f1f26', rim: '#8a8a96' },
+  { color: '#c8722f', rim: '#f0a05a' },
+  { color: '#93a7bd', rim: '#cfdcea' },
+  { color: '#d9e0ea', rim: '#ffffff' },
+  { color: '#f2b93b', rim: '#ffe08a' },
+];
+
+const W = window.WORLD;
+const X0 = 44, X1 = 74, Y0 = 6, Y1 = 26;
+const CW = X1 - X0 + 1, CH = Y1 - Y0 + 1;
+
+// grade de trabalho: mesma mina, mesma escavação, nas duas projeções
+const g = [];
+for (let y = 0; y < CH; y++) {
+  g[y] = [];
+  for (let x = 0; x < CW; x++) {
+    const wx = X0 + x, wy = Y0 + y;
+    g[y][x] = { rock: W.rock[wy * W.w + wx], ore: W.ore[wy * W.w + wx] };
+  }
+}
+const dig = (x, y) => {
+  if (x < 0 || y < 0 || x >= CW || y >= CH) return;
+  if (g[y][x].rock === 3) return;
+  g[y][x].rock = -1;
+  g[y][x].ore = -1;
+};
+// poço, galeria principal, ramal e câmara
+for (let y = 0; y <= 7; y++) { dig(13, y); dig(14, y); }
+for (let x = 6; x <= 26; x++) { dig(x, 8); dig(x, 9); }
+for (let y = 9; y <= 15; y++) { dig(6, y); dig(7, y); }
+for (let dy = -3; dy <= 3; dy++) for (let dx = -4; dx <= 4; dx++) {
+  if (dx * dx * 0.5 + dy * dy <= 7) dig(21 + dx, 13 + dy);
+}
+// um túnel que o jogador cavou à mão, torto
+for (let i = 0; i < 7; i++) { dig(4 + i, 4); dig(4 + i, 4 + (i > 4 ? 1 : 0)); }
+
+const at = (x, y) => (x < 0 || y < 0 || x >= CW || y >= CH) ? { rock: -1, ore: -1 } : g[y][x];
+const solid = (x, y) => at(x, y).rock !== -1;
+
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+ctx.fillStyle = '#0a0d13';
+ctx.fillRect(0, 0, c.width, c.height);
+
+const MINER = { x: 13, y: 7 };
+
+function label(x, y, title, sub) {
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f2b93b';
+  ctx.font = '800 17px ui-sans-serif, system-ui, sans-serif';
+  ctx.fillText(title, x, y);
+  ctx.fillStyle = '#8b939f';
+  ctx.font = '12.5px ui-sans-serif, system-ui, sans-serif';
+  ctx.fillText(sub, x, y + 19);
+}
+
+function miner(px, feet, s) {
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  ctx.beginPath(); ctx.ellipse(px, feet, 7 * s, 3 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2c3e50';
+  ctx.fillRect(px - 4 * s, feet - 7 * s, 3 * s, 7 * s);
+  ctx.fillRect(px + 1 * s, feet - 7 * s, 3 * s, 7 * s);
+  ctx.fillStyle = '#c9552e';
+  ctx.fillRect(px - 5.5 * s, feet - 16 * s, 11 * s, 10 * s);
+  ctx.fillStyle = '#e8c39e';
+  ctx.beginPath(); ctx.arc(px, feet - 19 * s, 4.2 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f2c14a';
+  ctx.beginPath(); ctx.arc(px, feet - 20.5 * s, 4.7 * s, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff3b0';
+  ctx.beginPath(); ctx.arc(px + 3.4 * s, feet - 20 * s, 1.1 * s, 0, 7); ctx.fill();
+}
+
+/* ------------------------------------------------ A: isométrico top-down */
+function drawIso() {
+  const ox = 330, oy = 105;
+  const TW = 27, TH = 13.5, H = 30;
+
+  const cells = [];
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) cells.push([x, y]);
+  cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+
+  const iso = (x, y) => ({
+    sx: ox + (x - y) * (TW / 2),
+    sy: oy + (x + y) * (TH / 2),
+  });
+
+  for (const [x, y] of cells) {
+    const { sx, sy } = iso(x, y);
+    const t = g[y][x];
+
+    if (t.rock === -1) {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - TH / 2);
+      ctx.lineTo(sx + TW / 2, sy);
+      ctx.lineTo(sx, sy + TH / 2);
+      ctx.lineTo(sx - TW / 2, sy);
+      ctx.closePath();
+      ctx.fillStyle = '#151a22';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+      ctx.stroke();
+      continue;
+    }
+
+    const col = ROCK[t.rock];
+    ctx.beginPath();
+    ctx.moveTo(sx - TW / 2, sy);
+    ctx.lineTo(sx, sy + TH / 2);
+    ctx.lineTo(sx, sy + TH / 2 - H);
+    ctx.lineTo(sx - TW / 2, sy - H);
+    ctx.closePath();
+    ctx.fillStyle = col.fill;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(sx + TW / 2, sy);
+    ctx.lineTo(sx, sy + TH / 2);
+    ctx.lineTo(sx, sy + TH / 2 - H);
+    ctx.lineTo(sx + TW / 2, sy - H);
+    ctx.closePath();
+    ctx.fillStyle = col.shade;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - TH / 2 - H);
+    ctx.lineTo(sx + TW / 2, sy - H);
+    ctx.lineTo(sx, sy + TH / 2 - H);
+    ctx.lineTo(sx - TW / 2, sy - H);
+    ctx.closePath();
+    ctx.fillStyle = col.top;
+    ctx.fill();
+
+    if (t.ore >= 0) {
+      const ore = ORES[t.ore];
+      ctx.fillStyle = ore.color;
+      ctx.beginPath(); ctx.ellipse(sx, sy - H, 4.6, 2.7, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = ore.rim;
+      ctx.beginPath(); ctx.ellipse(sx - 1.4, sy - H - 0.6, 1.3, 0.8, 0, 0, 7); ctx.fill();
+    }
+  }
+
+  const m = iso(MINER.x, MINER.y);
+  miner(m.sx, m.sy - H + 4, 1);
+
+  label(28, 44, 'A — ISOMÉTRICO (top-down por nível)',
+    'Você vê o piso. "Descer" = trocar de andar por um poço.');
+  label(28, 812, 'Mesma mina, mesma escavação, mesmo número de veios.', '');
+}
+
+/* ------------------------------------------------ B: corte lateral 2.5D */
+function drawOblique() {
+  const ox = 745, oy = 150;
+  const T = 19, DX = 10, DY = -7;
+
+  label(720, 44, 'B — 2.5D OBLÍQUO (corte lateral com espessura)',
+    'A mina continua um corte vertical: as camadas descem na tela.');
+  label(720, 812, 'Mesma simulação de hoje. Ganha volume: topo e lateral em cada bloco.', '');
+
+  for (let y = 0; y < CH; y++) {
+    for (let x = 0; x < CW; x++) {
+      const t = g[y][x];
+      const px = ox + x * T;
+      const py = oy + y * T;
+
+      if (t.rock === -1) {
+        ctx.fillStyle = '#241a13';
+        ctx.fillRect(px, py, T, T);
+        continue;
+      }
+      const col = ROCK[t.rock];
+
+      if (!solid(x, y - 1)) {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + T, py);
+        ctx.lineTo(px + T + DX, py + DY);
+        ctx.lineTo(px + DX, py + DY);
+        ctx.closePath();
+        ctx.fillStyle = col.top;
+        ctx.fill();
+      }
+      if (!solid(x + 1, y)) {
+        ctx.beginPath();
+        ctx.moveTo(px + T, py);
+        ctx.lineTo(px + T + DX, py + DY);
+        ctx.lineTo(px + T + DX, py + T + DY);
+        ctx.lineTo(px + T, py + T);
+        ctx.closePath();
+        ctx.fillStyle = col.shade;
+        ctx.fill();
+      }
+
+      ctx.fillStyle = col.fill;
+      ctx.fillRect(px, py, T, T);
+
+      if (t.ore >= 0) {
+        const ore = ORES[t.ore];
+        ctx.fillStyle = ore.color;
+        ctx.beginPath(); ctx.arc(px + T * 0.45, py + T * 0.55, 3.6, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + T * 0.72, py + T * 0.38, 2.4, 0, 7); ctx.fill();
+        ctx.fillStyle = ore.rim;
+        ctx.beginPath(); ctx.arc(px + T * 0.38, py + T * 0.48, 1, 0, 7); ctx.fill();
+      }
+    }
+  }
+
+  const px = ox + MINER.x * T + T / 2;
+  const py = oy + MINER.y * T + T;
+  miner(px, py, 1);
+}
+
+drawIso();
+drawOblique();
+</script>
+</body>
+</html>

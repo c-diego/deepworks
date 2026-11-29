@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="128" viewBox="0 0 96 128">
+  <!-- Minerador, vista 3/4, flat. 96x128 (2 tiles de largura). -->
+  <ellipse cx="48" cy="120" rx="20" ry="6" fill="#000" opacity="0.35"/>
+
+  <!-- pernas -->
+  <rect x="36" y="96" width="10" height="22" rx="3" fill="#2c3e50"/>
+  <rect x="50" y="96" width="10" height="22" rx="3" fill="#2c3e50"/>
+  <rect x="34" y="112" width="14" height="8" rx="3" fill="#1b242c"/>
+  <rect x="48" y="112" width="14" height="8" rx="3" fill="#1b242c"/>
+
+  <!-- torso / macacão -->
+  <rect x="28" y="60" width="40" height="40" rx="9" fill="#c9552e"/>
+  <rect x="28" y="84" width="40" height="16" rx="7" fill="#a8451f"/>
+  <!-- alças -->
+  <rect x="36" y="58" width="6" height="16" rx="2" fill="#7d3520"/>
+  <rect x="54" y="58" width="6" height="16" rx="2" fill="#7d3520"/>
+  <!-- bolso -->
+  <rect x="44" y="88" width="14" height="10" rx="2" fill="#7d3520"/>
+
+  <!-- braço esquerdo -->
+  <rect x="20" y="66" width="10" height="26" rx="5" fill="#c9552e"/>
+  <circle cx="25" cy="92" r="6" fill="#e8c39e"/>
+
+  <!-- braço direito (segurando picareta) -->
+  <rect x="66" y="62" width="10" height="24" rx="5" fill="#c9552e" transform="rotate(-14 71 74)"/>
+  <circle cx="73" cy="86" r="6" fill="#e8c39e"/>
+
+  <!-- picareta -->
+  <g transform="rotate(-18 74 86)">
+    <rect x="71" y="40" width="6" height="52" rx="3" fill="#8b5e34"/>
+    <path d="M56 42 Q74 30 92 42 Q74 38 56 46 Z" fill="#9aa7b5"/>
+    <path d="M56 42 Q74 30 92 42" stroke="#d4dde8" stroke-width="2" fill="none"/>
+  </g>
+
+  <!-- cabeça -->
+  <circle cx="48" cy="42" r="18" fill="#e8c39e"/>
+  <!-- barba -->
+  <path d="M32 46 Q48 74 64 46 Q64 58 48 62 Q32 58 32 46 Z" fill="#6b4a34"/>
+  <!-- olhos -->
+  <circle cx="41" cy="40" r="2.2" fill="#20160f"/>
+  <circle cx="55" cy="40" r="2.2" fill="#20160f"/>
+
+  <!-- capacete -->
+  <path d="M29 36 A19 19 0 0 1 67 36 Z" fill="#f2c14e"/>
+  <rect x="25" y="34" width="46" height="6" rx="3" fill="#d8a531"/>
+  <rect x="45" y="18" width="6" height="12" rx="3" fill="#d8a531"/>
+
+  <!-- lanterna -->
+  <circle cx="48" cy="26" r="5.5" fill="#fff3b0"/>
+  <circle cx="48" cy="26" r="11" fill="#fff3b0" opacity="0.18"/>
+</svg>

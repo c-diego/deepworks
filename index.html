@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Deepworks — protótipo</title>
+<style>
+  :root {
+    --amber: #f2b93b;
+    --amber-dim: #a8802a;
+    --ink: #e8e4dc;
+    --muted: #8b939f;
+    --panel: rgba(14, 18, 25, 0.86);
+    --line: rgba(242, 185, 59, 0.22);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #05060a;
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  canvas#game {
+    position: fixed;
+    inset: 0;
+    display: block;
+    touch-action: none;
+  }
+
+  #crosshair {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0.65;
+  }
+  #crosshair::before, #crosshair::after {
+    content: "";
+    position: absolute;
+    background: #ffe08a;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+  }
+  #crosshair::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #crosshair::after { left: 0; top: 6px; width: 14px; height: 2px; }
+
+  /* ------------------------------------------------------------ HUD */
+
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+  }
+  #hud.hidden { opacity: 0; }
+
+  .topbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    gap: 2px;
+    padding: 14px 18px;
+    background: linear-gradient(to bottom, rgba(5, 6, 10, 0.72), rgba(5, 6, 10, 0));
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 116px;
+    padding: 7px 14px;
+    border-left: 1px solid var(--line);
+    background: linear-gradient(to bottom, rgba(14, 18, 25, 0.5), rgba(14, 18, 25, 0));
+  }
+  .stat:first-child { border-left: 0; padding-left: 0; }
+  .stat span {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+  .stat b {
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  #layer { color: var(--amber); }
+
+  .bottom {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    padding: 0 18px 22px;
+    background: linear-gradient(to top, rgba(5, 6, 10, 0.8), rgba(5, 6, 10, 0));
+  }
+
+  .pack {
+    width: min(520px, 100%);
+    padding: 12px 16px 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
+  }
+  .packhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .packhead span {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+  .packhead b {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .bar {
+    height: 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: var(--amber);
+    border-radius: 4px;
+    transition: width 0.16s ease, background 0.16s ease;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 10px;
+    min-height: 14px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: #cfd6df;
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 2px 6px;
+    margin: -2px -6px;
+    border-radius: 5px;
+    transition: background 0.12s ease;
+  }
+  .chip:hover { background: rgba(242, 185, 59, 0.12); }
+  .chip:active { background: rgba(242, 185, 59, 0.22); }
+  .chip i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .chip b {
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  #toast {
+    position: absolute;
+    left: 50%;
+    bottom: 132px;
+    transform: translate(-50%, 10px);
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: rgba(14, 18, 25, 0.92);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-size: 12.5px;
+    opacity: 0;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  #prompt {
+    position: absolute;
+    left: 50%;
+    bottom: 176px;
+    transform: translate(-50%, 8px);
+    padding: 7px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(10, 13, 19, 0.94);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    color: var(--amber);
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    white-space: nowrap;
+  }
+  #prompt.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ------------------------------------------------------------ ações */
+
+  .actions {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .actions button {
+    padding: 8px 14px;
+    border-radius: 7px;
+    border: 1px solid rgba(201, 162, 39, 0.5);
+    background: rgba(14, 18, 25, 0.9);
+    color: #d9c27a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .actions button:hover {
+    background: rgba(201, 162, 39, 0.2);
+    color: #ffe08a;
+  }
+
+  #coords {
+    position: fixed;
+    top: 78px;
+    left: 14px;
+    padding: 7px 10px 8px;
+    border-radius: 8px;
+    background: rgba(8, 11, 16, 0.78);
+    border: 1px solid rgba(201, 162, 39, 0.22);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: #cdbfa8;
+    pointer-events: none;
+    letter-spacing: 0.4px;
+  }
+  #coords b { color: #c9a227; font-weight: 700; }
+  #coords .dim { color: #7f7264; }
+  #coords .tgt { color: #e8dcc6; }
+
+  #map-wrap {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    width: 170px;
+    padding: 6px 6px 2px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: rgba(8, 11, 16, 0.86);
+    border: 1px solid rgba(201, 162, 39, 0.3);
+    pointer-events: none;
+  }
+  #settings {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 6, 9, 0.82);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.22s ease;
+    z-index: 45;
+  }
+  #settings.show { opacity: 1; visibility: visible; }
+  #settings .set-card {
+    width: 460px;
+    max-width: calc(100vw - 40px);
+    max-height: calc(100vh - 60px);
+    overflow-y: auto;
+    padding: 26px 30px 22px;
+    border: 1px solid rgba(201, 162, 39, 0.32);
+    border-radius: 12px;
+    background: rgba(14, 12, 10, 0.96);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+  }
+  #settings h2 {
+    margin: 0 0 18px;
+    font-family: Georgia, serif;
+    font-size: 22px;
+    letter-spacing: 3px;
+    color: #e0b93f;
+    text-align: center;
+  }
+  #settings h3 {
+    margin: 20px 0 8px;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #a4907a;
+    border-bottom: 1px solid rgba(201, 162, 39, 0.18);
+    padding-bottom: 6px;
+  }
+  #settings .set-row {
+    display: grid;
+    grid-template-columns: 90px 1fr 48px;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 0;
+  }
+  #settings .set-row label { font-size: 12px; color: #d6c9b6; }
+  #settings .set-row output {
+    font-size: 11px;
+    text-align: right;
+    color: #c9a227;
+    font-family: ui-monospace, monospace;
+  }
+  #settings input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 3px;
+    background: #3a3128;
+    outline: none;
+  }
+  #settings input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #e0b93f;
+    border: 1px solid #7a621c;
+    cursor: pointer;
+  }
+  #settings ul { list-style: none; margin: 0; padding: 0; }
+  #settings li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 2px;
+    font-size: 12px;
+    color: #cbbca9;
+  }
+  #settings .kbds { display: flex; gap: 6px; }
+  #settings li kbd {
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    background: #241f19;
+    border: 1px solid #453a2c;
+    border-radius: 4px;
+    padding: 2px 7px;
+    color: #e6dccb;
+  }
+  #settings li button {
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    min-width: 62px;
+    padding: 3px 8px;
+    background: #241f19;
+    border: 1px solid #453a2c;
+    border-radius: 4px;
+    color: #e6dccb;
+    cursor: pointer;
+  }
+  #settings li button.waiting {
+    border-color: #e0b93f;
+    color: #e0b93f;
+    animation: blink 0.8s infinite alternate;
+  }
+  @keyframes blink { from { opacity: 0.45; } to { opacity: 1; } }
+  #settings .set-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 22px;
+  }
+  #settings .set-actions button {
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 2px;
+    padding: 9px 20px;
+    cursor: pointer;
+    border-radius: 6px;
+    border: 1px solid #8c6c17;
+    color: #1b130c;
+    background: linear-gradient(180deg, #f0d489, #c9a227);
+  }
+  #settings .set-actions button.ghost {
+    background: transparent;
+    color: #c9a227;
+    border-color: rgba(201, 162, 39, 0.45);
+  }
+  #settings .set-hint { margin: 8px 0 0; font-size: 10.5px; color: #7f7266; }
+
+  #death {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(60, 8, 4, 0.35), rgba(6, 3, 2, 0.94) 65%),
+      #080403;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.45s ease;
+    z-index: 40;
+  }
+  #death.show { opacity: 1; visibility: visible; }
+  #death .death-card {
+    text-align: center;
+    padding: 34px 46px;
+    border: 1px solid rgba(201, 162, 39, 0.35);
+    border-radius: 12px;
+    background: rgba(14, 9, 7, 0.9);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  }
+  #death h2 {
+    margin: 0 0 6px;
+    font-family: Georgia, serif;
+    font-size: 30px;
+    letter-spacing: 3px;
+    color: #e0b93f;
+    text-shadow: 0 2px 10px rgba(255, 120, 40, 0.35);
+  }
+  #death p {
+    margin: 0 0 22px;
+    font-size: 13px;
+    color: #b9a894;
+    max-width: 320px;
+    line-height: 1.5;
+  }
+  #death button {
+    font-family: inherit;
+    font-size: 13px;
+    letter-spacing: 2px;
+    padding: 11px 26px;
+    cursor: pointer;
+    color: #1b130c;
+    background: linear-gradient(180deg, #f0d489, #c9a227);
+    border: 1px solid #8c6c17;
+    border-radius: 7px;
+  }
+  #death button:hover { filter: brightness(1.12); }
+
+  #minimap {
+    display: block;
+    width: 156px;
+    height: 156px;
+    border-radius: 6px;
+    image-rendering: pixelated;
+  }
+  #map-wrap span {
+    display: block;
+    text-align: center;
+    margin: 3px 0 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 8.5px;
+    letter-spacing: 0.2em;
+    color: #7d8590;
+  }
+
+  /* ------------------------------------------------------------ painel */
+
+  #panel {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 5, 9, 0.74);
+    backdrop-filter: blur(3px);
+    z-index: 20;
+  }
+  #panel.show { display: flex; }
+
+  .panel-card {
+    width: min(760px, calc(100vw - 40px));
+    max-height: 82vh;
+    overflow: auto;
+    padding: 22px 24px 26px;
+    border-radius: 14px;
+    border: 1px solid rgba(201, 162, 39, 0.3);
+    background: linear-gradient(165deg, rgba(26, 24, 20, 0.98), rgba(12, 12, 14, 0.98));
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(201, 162, 39, 0.22);
+  }
+  .panel-head h2 {
+    margin: 0;
+    font-size: 15px;
+    letter-spacing: 0.22em;
+    color: #e6c463;
+    font-weight: 800;
+  }
+  #panel-close {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(201, 162, 39, 0.35);
+    background: transparent;
+    color: #a89a6a;
+    font-family: ui-monospace, monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+  }
+  #panel-close:hover { color: #ffe08a; border-color: rgba(201, 162, 39, 0.7); }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .row:last-child { border-bottom: 0; }
+  .row .nm { display: flex; flex-direction: column; gap: 3px; }
+  .row .nm b { font-size: 13.5px; font-weight: 600; color: #e8e4dc; }
+  .row .nm span {
+    font-family: ui-monospace, monospace;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: #8b939f;
+  }
+  .row .price {
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    color: #e6c463;
+    min-width: 78px;
+    text-align: right;
+  }
+  .row .price.down { color: #c47f5a; }
+  .row .btns { display: flex; gap: 6px; }
+  .row button, .buy {
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(201, 162, 39, 0.4);
+    background: rgba(201, 162, 39, 0.1);
+    color: #e6c463;
+    font-family: ui-monospace, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .row button:hover:not(:disabled), .buy:hover:not(:disabled) { background: rgba(201, 162, 39, 0.26); }
+  .row button:disabled, .buy:disabled { opacity: 0.3; cursor: default; }
+  .panel-note {
+    margin: 14px 0 0;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #7d8590;
+  }
+
+  /* ------------------------------------------------------------ overlays */
+
+  #start, #pause {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, rgba(22, 30, 42, 0.9), rgba(4, 5, 9, 0.97));
+    z-index: 10;
+  }
+  #start.gone { display: none; }
+  #pause { display: none; z-index: 9; cursor: pointer; }
+  #pause.show { display: flex; }
+
+  .card {
+    width: min(560px, calc(100vw - 40px));
+    padding: 34px 38px 30px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: linear-gradient(160deg, rgba(20, 26, 36, 0.95), rgba(10, 13, 19, 0.95));
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  }
+
+  .card h1 {
+    margin: 0;
+    font-size: 34px;
+    letter-spacing: 0.16em;
+    font-weight: 800;
+    color: var(--amber);
+    text-shadow: 0 0 30px rgba(242, 185, 59, 0.25);
+  }
+  .card .sub {
+    margin: 8px 0 22px;
+    font-size: 12.5px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  .card ul {
+    margin: 0 0 26px;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 9px;
+    font-size: 13.5px;
+    color: #c3cad4;
+    line-height: 1.45;
+  }
+  .card li::before {
+    content: "▸";
+    color: var(--amber-dim);
+    margin-right: 9px;
+  }
+  .card li b { color: var(--ink); font-weight: 600; }
+
+  button#play {
+    width: 100%;
+    padding: 13px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--amber);
+    color: #1a1206;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    cursor: pointer;
+    transition: transform 0.1s ease, filter 0.15s ease;
+  }
+  button#play:hover { filter: brightness(1.1); }
+  button#play:active { transform: translateY(1px); }
+
+  .card .hint {
+    margin: 14px 0 0;
+    text-align: center;
+    font-size: 11px;
+    color: #6c7480;
+  }
+
+  .pausebox {
+    text-align: center;
+    letter-spacing: 0.3em;
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+  <div id="crosshair"></div>
+
+  <div id="hud" class="hidden">
+    <div class="topbar">
+      <div class="stat"><span>DINHEIRO</span><b id="money">$0</b></div>
+      <div class="stat"><span>DEPÓSITO</span><b id="depot">0</b></div>
+      <div class="stat"><span>PROFUNDIDADE</span><b id="depth">0 m</b></div>
+      <div class="stat"><span>CAMADA</span><b id="layer">Superfície</b></div>
+      <div class="stat"><span>FPS</span><b id="fps">—</b></div>
+    </div>
+
+
+    <div class="bottom">
+      <div class="pack">
+        <div class="packhead"><span>MOCHILA</span><b id="packtext">0 / 30</b></div>
+        <div class="bar"><i id="packfill"></i></div>
+        <div class="chips" id="chips"></div>
+      </div>
+    </div>
+
+    <div id="coords">
+      <div><b>X</b> <span id="c-x">0.0</span> &nbsp;<b>Y</b> <span id="c-y">0.0</span> &nbsp;<b>Z</b> <span id="c-z">0.0</span></div>
+      <div class="dim">alvo <span id="c-t" class="tgt">&mdash;</span></div>
+      <div class="dim">yaw <span id="c-yaw" class="tgt">0?</span></div>
+    </div>
+
+    <div id="map-wrap">
+      <canvas id="minimap" width="156" height="156"></canvas>
+      <span>MINA</span>
+    </div>
+
+    <div id="toast"></div>
+    <div id="prompt"></div>
+  </div>
+
+  <div id="panel">
+    <div class="panel-card">
+      <div class="panel-head">
+        <h2 id="panel-title">MERCADO</h2>
+        <button id="panel-close">FECHAR</button>
+      </div>
+      <div id="panel-body"></div>
+    </div>
+  </div>
+
+  <div id="start">
+    <div class="card">
+      <h1>DEEPWORKS</h1>
+      <p class="sub">protótipo v0.6 — primeira pessoa</p>
+      <ul>
+        <li><b>WASD</b> — andar · <b>mouse</b> — olhar · <b>espaço</b> — pular</li>
+        <li><b>Clique e segure</b> na rocha para minerar (s? dentro da mina)</li>
+        <li><b>F</b> acende/apaga a lanterna do capacete</li>
+        <li><b>T</b> tocha ? <b>L</b> escada ? <b>G</b> pilar de sustenta??o</li>
+        <li>Escavar demais sem pilar e o teto desaba</li>
+        <li><b>E</b> perto dos prédios: depósito, mercado, oficina</li>
+        <li>A mina fica dentro do morro, ao norte</li>
+        <li>Clique na tela para travar o mouse</li>
+      </ul>
+      <button id="play">ENTRAR NA MINA</button>
+      <p class="hint">Esc para pausar · ?seed=123 na URL gera outro mundo</p>
+    </div>
+  </div>
+
+  <div id="pause">
+    <div class="pausebox">PAUSADO · ESC PARA VOLTAR</div>
+  </div>
+
+  <div id="settings">
+    <div class="set-card">
+      <h2>CONFIGURA&Ccedil;&Otilde;ES</h2>
+
+      <div class="set-row">
+        <label for="set-bright">Brilho</label>
+        <input id="set-bright" type="range" min="60" max="180" step="1" value="100">
+        <output id="set-bright-val">100%</output>
+      </div>
+      <div class="set-row">
+        <label for="set-vol">Som</label>
+        <input id="set-vol" type="range" min="0" max="100" step="1" value="50">
+        <output id="set-vol-val">50%</output>
+      </div>
+
+      <h3>ATALHOS RECONFIGUR&Aacute;VEIS</h3>
+      <ul>
+        <li><span>Lanterna do capacete</span><button class="bind" data-bind="lamp">F</button></li>
+        <li><span>Tocha</span><button class="bind" data-bind="torch">T</button></li>
+        <li><span>Escada</span><button class="bind" data-bind="ladder">L</button></li>
+        <li><span>Pilar de sustenta&ccedil;&atilde;o</span><button class="bind" data-bind="support">G</button></li>
+      </ul>
+      <p class="set-hint">Clique no atalho e aperte a nova tecla. ESC cancela. O menu tamb&eacute;m abre com <b>P</b> (o ESC do navegador pode sair da tela cheia).</p>
+
+      <h3>CONTROLES FIXOS</h3>
+      <ul>
+        <li><span>Andar</span><kbd>W A S D</kbd></li>
+        <li><span>Olhar</span><kbd>mouse</kbd></li>
+        <li><span>Pular</span><kbd>espa&ccedil;o</kbd></li>
+        <li><span>Minerar</span><kbd>clique e segure</kbd></li>
+        <li><span>Portal de volta</span><kbd>Q</kbd></li>
+        <li><span>Interagir</span><kbd>E</kbd></li>
+        <li><span>Mercado / bancada</span><span class="kbds"><kbd>M</kbd><kbd>B</kbd></span></li>
+        <li><span>Configura&ccedil;&otilde;es</span><span class="kbds"><kbd>ESC</kbd><kbd>P</kbd></span></li>
+      </ul>
+
+      <div class="set-actions">
+        <button id="set-reset" class="ghost">PADR&Atilde;O</button>
+        <button id="set-close">VOLTAR</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="death">
+    <div class="death-card">
+      <h2>SOTERRADO</h2>
+      <p>A mina desabou em cima de voc&ecirc;. A mochila ficou soterrada na escava&ccedil;&atilde;o.</p>
+      <button id="respawn">RENASCER</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
