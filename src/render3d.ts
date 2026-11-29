@@ -676,6 +676,21 @@ export function createRenderer3D(world: VoxelWorld): Renderer3D {
     return t2;
   }
 
+  const beamTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 8;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    const gr = g.createLinearGradient(0, 128, 0, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(0.7, 'rgba(255,255,255,0.14)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 8, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+
   const orangeWallTex = galaxyTexture('orange');
   const blueOrbTex = galaxyTexture('blue');
   const orangeOrbTex = galaxyTexture('orange');
@@ -783,7 +798,31 @@ export function createRenderer3D(world: VoxelWorld): Renderer3D {
         light.position.set(0, 1.6, 0.5);
         g.add(light);
 
-        g.userData = { style: 'vortex', tex, glow, phase: Math.random() * 6.28 };
+        // feixe vertical que atravessa a rocha: guia at? a descida
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.3, 14, 12, 1, true),
+          new THREE.MeshBasicMaterial({
+            map: beamTex, color: 0x9d63ff, transparent: true, opacity: 0.13,
+            depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide, fog: false,
+          }),
+        );
+        beam.position.y = 7;
+
+        // marcador que aparece atrav?s da rocha
+        const beacon = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTex, color: 0xb47bff, transparent: true, opacity: 0.5,
+          depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        }));
+        beacon.scale.set(1.5, 1.5, 1);
+        beacon.position.set(0, 1.9, 0);
+        beacon.renderOrder = 7;
+        g.add(beacon);
+        beam.renderOrder = 6;
+        // (beacon adicionado abaixo)
+        g.add(beam);
+
+        g.userData = { style: 'vortex', tex, glow, phase: Math.random() * 6.28, beam };
       } else {
         // orbe 360: portal de volta (azul) e sa?da natural (laranja)
         const azul = p.kind === 'return';
@@ -2201,7 +2240,7 @@ export function createRenderer3D(world: VoxelWorld): Renderer3D {
     for (const g of portalGroup.children) {
       const u = g.userData as {
         style: 'ring' | 'wall' | 'vortex' | 'orb'; phase: number; tex?: THREE.Texture;
-        core?: THREE.Object3D;
+        core?: THREE.Object3D; beam?: THREE.Mesh;
         inner?: THREE.Object3D; outer?: THREE.Object3D; glow: THREE.Sprite; sparks?: THREE.Object3D[];
         parts?: THREE.Points; pmeta?: { r: number; a: number; z?: number; y?: number; sp: number; k: number }[];
       };
@@ -2243,6 +2282,13 @@ export function createRenderer3D(world: VoxelWorld): Renderer3D {
         }
       } else {
         if (u.tex) u.tex.rotation += dt * (u.style === 'wall' ? 0.42 : 0.6);
+        if (u.beam) {
+          const m = u.beam.material as THREE.MeshBasicMaterial;
+          m.opacity = 0.11 + Math.sin(u.phase * 2.1) * 0.035;
+          u.beam.rotation.y += dt * 0.35;
+          u.beam.scale.x = 1 + Math.sin(u.phase * 1.4) * 0.06;
+          u.beam.scale.z = u.beam.scale.x;
+        }
 
         // part?culas: espiralam para dentro do portal e renascem na borda
         if (u.parts && u.pmeta) {

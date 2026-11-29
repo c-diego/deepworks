@@ -30,7 +30,50 @@ const cY = document.getElementById('c-y');
 const cZ = document.getElementById('c-z');
 const cT = document.getElementById('c-t');
 const cYaw = document.getElementById('c-yaw');
+const cDown = document.getElementById('c-down');
 let coordTimer = 0;
+
+/* ---------------------------------------------------------------- objetivos */
+
+type Goal = { id: string; name: string; need: number; have: number; done: boolean };
+const goals: Goal[] = [
+  { id: 'mine',    name: 'Entrar na mina',              need: 1,   have: 0, done: false },
+  { id: 'copper',  name: 'Minerar 5 cobres',            need: 5,   have: 0, done: false },
+  { id: 'sell',    name: 'Vender $500 em minérios', need: 500, have: 0, done: false },
+  { id: 'depth2',  name: 'Chegar ao Poço',          need: 2,   have: 0, done: false },
+  { id: 'support', name: 'Firmar um pilar',             need: 1,   have: 0, done: false },
+];
+
+function goalProgress(id: string, value: number, add = false) {
+  const g = goals.find((q) => q.id === id);
+  if (!g) return;
+  g.have = add ? g.have + value : Math.max(g.have, value);
+  if (!g.done && g.have >= g.need) {
+    g.done = true;
+    g.have = g.need;
+    sfx.pickup();
+    toast('Objetivo cumprido: ' + g.name, 2.4);
+  }
+  renderGoals();
+}
+
+function renderGoals() {
+  const ul = document.getElementById('goal-list');
+  if (!ul) return;
+  if (ul.children.length !== goals.length) {
+    ul.innerHTML = goals
+      .map((g) => '<li data-g="' + g.id + '"><span class="g-mark">○</span><span class="g-name"></span><span class="g-num"></span></li>')
+      .join('');
+  }
+  for (const g of goals) {
+    const li = ul.querySelector('li[data-g="' + g.id + '"]') as HTMLLIElement | null;
+    if (!li) continue;
+    li.classList.toggle('done', g.done);
+    (li.querySelector('.g-mark') as HTMLElement).textContent = g.done ? '✔' : '○';
+    (li.querySelector('.g-name') as HTMLElement).textContent = g.name;
+    (li.querySelector('.g-num') as HTMLElement).textContent = g.done ? '' : Math.min(g.have, g.need) + '/' + g.need;
+  }
+}
 
 const seedParam = Number(new URLSearchParams(location.search).get('seed'));
 const SEED = Number.isFinite(seedParam) && seedParam > 0 ? seedParam : 1337;
@@ -352,6 +395,8 @@ function loadLevel(n: number) {
   r3d.build(world);
   r3d.setMode(world.kind);
   sfx.setMusicMode(n === 0 ? 'surface' : 'mine');
+  if (n > 0) goalProgress('mine', 1);
+  if (n >= 2) goalProgress('depth2', n);
   r3d.setPortals(world.portals);
   r3d.clearBuilds();
   ladders.clear();
@@ -638,6 +683,7 @@ function placeSupport() {
     }
   }
   sfx.deposit();
+  goalProgress('support', 1, true);
   toast('Pilar de sustenta??o fincado', 1.5);
 }
 
@@ -1005,6 +1051,7 @@ function breakBlock(x: number, y: number, z: number, type: number) {
     const id = oreId(type);
     if (totalPack() < packCap()) {
       pack[id]++;
+      if (id === 1) goalProgress('copper', 1, true);
       sfx.ore(ORES[id].pitch);
       toast(`+1 ${ORES[id].name}`, 0.9);
       updateHud();
@@ -1105,6 +1152,7 @@ function sell(ore: number, n: number) {
   const revenue = qty * price;
   depot[ore] -= qty;
   money += revenue;
+  goalProgress('sell', revenue, true);
   mktIndex[ore] = Math.max(0.3, mktIndex[ore] - qty / MARKET_DEPTH[ore]);
   sfx.deposit();
   toast(`Vendeu ${qty} ${ORES[ore].name.toLowerCase()} por $${revenue}`, 2);
@@ -1231,6 +1279,31 @@ function drawMinimap() {
     }
   }
 
+  // guia at? a descida: linha tracejada + anel pulsante
+  if (curLevel > 0) {
+    const down = world.portals.find((q) => q.kind === 'down');
+    if (down) {
+      const dx = (down.x + 0.5) * S;
+      const dz = (down.z + 0.5) * S;
+      const t = performance.now() * 0.002;
+      g.save();
+      g.setLineDash([3, 3]);
+      g.strokeStyle = 'rgba(180,123,255,0.5)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(player.pos.x * S, player.pos.z * S);
+      g.lineTo(dx, dz);
+      g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = 'rgba(200,150,255,' + (0.55 + Math.sin(t) * 0.35).toFixed(2) + ')';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.arc(dx, dz, 4.5 + Math.sin(t) * 1.6, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
+  }
+
   for (const p of allPortals()) {
     g.fillStyle = p.kind === 'return' ? '#63c2ff' : p.kind === 'down' ? '#b47bff' : '#6ee0c0';
     g.beginPath();
@@ -1331,6 +1404,15 @@ function frame(now: number) {
         const hit = world.raycast(camera.position.x, camera.position.y, camera.position.z, dir.x, dir.y, dir.z, 14);
         cT.textContent = hit ? hit.x + ', ' + hit.y + ', ' + hit.z : '\u2014';
       }
+      if (cDown) {
+        const down = curLevel > 0 ? world.portals.find((q) => q.kind === 'down') : undefined;
+        if (down) {
+          const dd = Math.hypot(down.x + 0.5 - player.pos.x, down.z + 0.5 - player.pos.z);
+          cDown.textContent = Math.round(dd) + ' m';
+        } else {
+          cDown.textContent = '—';
+        }
+      }
       if (cYaw) {
         let deg = (player.yaw * 180) / Math.PI;
         deg = ((deg % 360) + 360) % 360;
@@ -1358,6 +1440,7 @@ function frame(now: number) {
   r3d.render(dt, mining && !!mineHit, movingNow);
   loadSettings();
 applySettings();
+renderGoals();
 
 requestAnimationFrame(frame);
 }

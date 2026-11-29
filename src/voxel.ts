@@ -250,7 +250,9 @@ export class VoxelWorld {
   }
 
   private scatterOre(rnd: () => number) {
-    const neighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const nb = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+
+    // blocos de rocha com alguma face livre (? o que o jogador v?)
     const exposed: number[] = [];
     for (let y = 1; y < VY - 1; y++) {
       for (let z = 1; z < VZ - 1; z++) {
@@ -258,7 +260,7 @@ export class VoxelWorld {
           if (!this.isSolid(x, y, z)) continue;
           const t = this.get(x, y, z);
           if (t === ROCK_BEDROCK || t === GRASS) continue;
-          for (const [dx, dy, dz] of neighbors) {
+          for (const [dx, dy, dz] of nb) {
             if (!this.isSolid(x + dx, y + dy, z + dz)) { exposed.push(this.idx(x, y, z)); break; }
           }
         }
@@ -266,27 +268,34 @@ export class VoxelWorld {
     }
     if (!exposed.length) return;
 
-    const target = Math.floor(exposed.length * 0.16);
+    // veios: sementes crescem formando aglomerados, com alguns veios gordos
+    const target = Math.floor(exposed.length * 0.30);
     let placed = 0;
     let guard = 0;
-    while (placed < target && guard++ < target * 8) {
+    while (placed < target && guard++ < target * 4) {
       const start = exposed[Math.floor(rnd() * exposed.length)];
       const sx = start % VX;
       const sz = Math.floor(start / VX) % VZ;
       const sy = Math.floor(start / (VX * VZ));
-      let x = sx, y = sy, z = sz;
-      const len = 1 + Math.floor(rnd() * 4);
-      for (let s = 0; s < len; s++) {
-        if (this.isSolid(x, y, z)) {
-          const t = this.get(x, y, z);
-          if (!isOre(t) && t !== ROCK_BEDROCK) {
-            this.set(x, y, z, ORE_BASE + this.pickOre(y, rnd));
-            placed++;
-          }
-        }
-        x += rnd() < 0.5 ? 1 : -1;
-        y += rnd() < 0.5 ? 0 : rnd() < 0.5 ? 1 : -1;
-        z += rnd() < 0.5 ? 1 : -1;
+      const t0 = this.get(sx, sy, sz);
+      if (!this.isSolid(sx, sy, sz) || isOre(t0) || t0 === ROCK_BEDROCK) continue;
+
+      const tipo = ORE_BASE + this.pickOre(sy, rnd);
+      const gordo = rnd() < 0.12;
+      const size = gordo ? 8 + Math.floor(rnd() * 5) : 3 + Math.floor(rnd() * 4);
+
+      const frontier: [number, number, number][] = [[sx, sy, sz]];
+      let made = 0;
+      while (frontier.length && made < size) {
+        const k = Math.floor(rnd() * frontier.length);
+        const [x, y, z] = frontier.splice(k, 1)[0];
+        if (x < 1 || y < 1 || z < 1 || x > VX - 2 || y > VY - 2 || z > VZ - 2) continue;
+        const t = this.get(x, y, z);
+        if (!this.isSolid(x, y, z) || isOre(t) || t === ROCK_BEDROCK) continue;
+        this.set(x, y, z, tipo);
+        made++;
+        placed++;
+        for (const [dx, dy, dz] of nb) frontier.push([x + dx, y + dy, z + dz]);
       }
     }
   }

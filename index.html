@@ -265,6 +265,42 @@
   #coords .dim { color: #7f7264; }
   #coords .tgt { color: #e8dcc6; }
 
+  #goals {
+    position: fixed;
+    top: 176px;
+    left: 14px;
+    width: 224px;
+    padding: 8px 10px 9px;
+    border-radius: 8px;
+    background: rgba(8, 11, 16, 0.78);
+    border: 1px solid rgba(201, 162, 39, 0.22);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    color: #cdbfa8;
+    pointer-events: none;
+    letter-spacing: 0.3px;
+  }
+  #goals .g-title {
+    color: #c9a227;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    font-size: 9.5px;
+    margin-bottom: 5px;
+  }
+  #goals ul { list-style: none; margin: 0; padding: 0; }
+  #goals li {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    padding: 1.5px 0;
+    line-height: 1.35;
+  }
+  #goals li .g-mark { color: #6c6156; }
+  #goals li.done { color: #6f8a5a; }
+  #goals li.done .g-mark { color: #8ec06a; }
+  #goals li.done .g-name { text-decoration: line-through; opacity: 0.75; }
+  #goals li .g-num { color: #c9a227; margin-left: auto; font-size: 9.5px; }
+
   #map-wrap {
     position: absolute;
     top: 14px;
@@ -683,10 +719,16 @@
       </div>
     </div>
 
+    <div id="goals">
+      <div class="g-title">OBJETIVOS</div>
+      <ul id="goal-list"></ul>
+    </div>
+
     <div id="coords">
       <div><b>X</b> <span id="c-x">0.0</span> &nbsp;<b>Y</b> <span id="c-y">0.0</span> &nbsp;<b>Z</b> <span id="c-z">0.0</span></div>
       <div class="dim">alvo <span id="c-t" class="tgt">&mdash;</span></div>
       <div class="dim">yaw <span id="c-yaw" class="tgt">0?</span></div>
+      <div class="dim">descida <span id="c-down" class="tgt">&mdash;</span></div>
     </div>
 
     <div id="map-wrap">
